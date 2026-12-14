@@ -223,6 +223,16 @@ async fn app(http_client: reqwest::Client) -> Result<bool> {
             Arc::clone(&state.session),
         ));
     }
+    if config.whitelist_only {
+        if !config.mc_folder.exists() {
+            panic!("whitelistOnly = true requires mcFolder to point to a Minecraft server folder with whitelist.json");
+        }
+        tokio::spawn(update_whitelist_from_minecraft(
+            config.mc_folder.clone(),
+            Arc::clone(&state.user_manager),
+            Arc::clone(&state.session),
+        ));
+    }
     tokio::spawn(heartbeat_monitor(state.clone()));
 
     let api = Router::new()

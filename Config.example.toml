@@ -12,6 +12,12 @@ listen = "0.0.0.0:6665"
 ## on Windows use double slash: "C:\\Servers\\1.20.1"
 # mcFolder = "~/minecraft_server"
 
+## Only players listed in <mcFolder>/whitelist.json can log in (requires mcFolder).
+## Changes to whitelist.json are picked up within ~10 seconds and kick removed players.
+## Full update of this parameter occurs only after restarting the Sculptor!
+## Default value = false
+# whitelistOnly = true
+
 ## Can't work without at least one provider!
 ## If not set, default providers (Mojang, ElyBy) will be provided.
 # authProviders = [

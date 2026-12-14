@@ -21,6 +21,9 @@ pub struct Config {
     pub limitations: Limitations,
     #[serde(default)]
     pub mc_folder: PathBuf,
+    /// Only let players listed in `<mcFolder>/whitelist.json` log in
+    #[serde(default)]
+    pub whitelist_only: bool,
     #[serde(default)]
     pub advanced_users: HashMap<Uuid, AdvancedUsers>,
 }
@@ -70,6 +73,11 @@ pub struct AdvancedUsers {
     pub special: Vec<u8>,
     #[serde(default)]
     pub pride: Vec<u8>,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct WhitelistedPlayer {
+    pub uuid: Uuid,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
