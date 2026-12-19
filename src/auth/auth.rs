@@ -183,8 +183,6 @@ pub struct UManager {
     authenticated: Arc<DashMap<String, Uuid>>, // <SHA1 serverId, Userinfo>
     /// Registered users
     registered: Arc<DashMap<Uuid, Userinfo>>,
-    /// Allowed UUIDs. `None` = whitelist disabled, everyone may log in
-    whitelist: Arc<std::sync::RwLock<Option<std::collections::HashSet<Uuid>>>>,
 }
 
 impl Default for UManager {
@@ -199,14 +197,7 @@ impl UManager {
             pending: Arc::new(DashMap::new()),
             registered: Arc::new(DashMap::new()),
             authenticated: Arc::new(DashMap::new()),
-            whitelist: Arc::new(std::sync::RwLock::new(None)),
         }
-    }
-    pub fn set_whitelist(&self, list: Option<std::collections::HashSet<Uuid>>) {
-        *self.whitelist.write().unwrap() = list;
-    }
-    pub fn is_whitelisted(&self, uuid: &Uuid) -> bool {
-        self.whitelist.read().unwrap().as_ref().is_none_or(|l| l.contains(uuid))
     }
     /// Drops the user's token so the client has to authenticate again
     pub fn revoke(&self, uuid: &Uuid) {

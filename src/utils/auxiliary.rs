@@ -13,7 +13,7 @@ use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 use crate::{
-    UManager, api::figura::SessionMessage, auth::{EquippedBadges, Userinfo}, state::{AppState, BannedPlayer, Config, WhitelistedPlayer},
+    UManager, api::figura::SessionMessage, auth::{EquippedBadges, Userinfo}, state::{AppState, BannedPlayer, Config},
 };
 
 pub async fn heartbeat_monitor(state: AppState) {
@@ -210,54 +210,6 @@ pub async fn update_bans_from_minecraft(
     }
 }
 
-async fn read_whitelist(path: &Path) -> Result<std::collections::HashSet<Uuid>, String> {
-    let data = tokio::fs::read_to_string(path).await.map_err(|e| e.to_string())?;
-    let list: Vec<WhitelistedPlayer> = serde_json::from_str(&data).map_err(|e| e.to_string())?;
-    Ok(list.into_iter().map(|p| p.uuid).collect())
-}
-
-/// Keeps `UManager`'s whitelist in sync with `<folder>/whitelist.json`.
-/// Fails closed: until the file parses, nobody may log in.
-pub async fn update_whitelist_from_minecraft(
-    folder: PathBuf,
-    umanager: Arc<UManager>,
-    sessions: Arc<
-        dashmap::DashMap<Uuid, tokio::sync::mpsc::Sender<crate::api::figura::SessionMessage>>,
-    >,
-) {
-    let path = folder.join("whitelist.json");
-    let mut current: std::collections::HashSet<Uuid> = Default::default();
-    umanager.set_whitelist(Some(current.clone()));
-    let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(10));
-    let mut failing = false;
-    loop {
-        interval.tick().await;
-        let new = match read_whitelist(&path).await {
-            Ok(list) => list,
-            Err(e) => {
-                if !failing {
-                    tracing::error!("Can't read {}: {e}. Keeping the previous whitelist", path.display());
-                }
-                failing = true;
-                continue;
-            }
-        };
-        failing = false;
-        if new == current {
-            continue;
-        }
-        tracing::info!("Whitelist updated: {} players", new.len());
-        for uuid in current.difference(&new) {
-            umanager.revoke(uuid);
-            if let Some(tx) = sessions.get(uuid) {
-                let _ = tx.send(crate::api::figura::SessionMessage::Banned).await;
-            }
-        }
-        umanager.set_whitelist(Some(new.clone()));
-        current = new;
-    }
-}
-
 pub fn format_uuid(uuid: &Uuid) -> String {
     // let uuid = Uuid::parse_str(&uuid)?; TODO: Вероятно format_uuid стоит убрать
     // .map_err(|_| tide::Error::from_str(StatusCode::InternalServerError, "Failed to parse UUID"))?;
@@ -298,33 +250,4 @@ pub fn get_log_file(folder: &str) -> String {
 
 pub fn get_limit_as_bytes(limit: usize) -> usize {
     1024 + limit * 1024 // Adding additional 1 KB just for fun :)
-}
-
-#[cfg(test)]
-mod whitelist_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn reads_minecraft_whitelist_and_gates_users() {
-        let dir = std::env::temp_dir().join(format!("sculptor-wl-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("whitelist.json");
-        // Minecraft's real format: extra `name` field, hyphenated UUID
-        std::fs::write(&file, r#"[{"uuid":"66004548-4de5-49de-bade-9c3933d8eb97","name":"Shiroyashik"}]"#).unwrap();
-        let list = read_whitelist(&file).await.unwrap();
-        let (inn, out) = (list.iter().next().unwrap().to_owned(), Uuid::nil());
-
-        let um = UManager::new();
-        assert!(um.is_whitelisted(&out), "disabled whitelist lets everyone in");
-        um.set_whitelist(Some(list));
-        assert!(um.is_whitelisted(&inn));
-        assert!(!um.is_whitelisted(&out));
-        um.set_whitelist(Some(Default::default()));
-        assert!(!um.is_whitelisted(&inn), "empty list denies all (fail closed)");
-
-        std::fs::write(&file, "not json").unwrap();
-        assert!(read_whitelist(&file).await.is_err());
-        assert!(read_whitelist(&dir.join("missing.json")).await.is_err());
-        std::fs::remove_dir_all(&dir).ok();
-    }
 }

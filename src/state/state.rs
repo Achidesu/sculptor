@@ -24,4 +24,6 @@ pub struct AppState {
     pub figura_versions: Arc<RwLock<Option<FiguraVersions>>>,
     /// reqwest state
     pub http_client: reqwest::Client,
+    /// Console-managed whitelist
+    pub whitelist: Arc<crate::utils::Whitelist>,
 }

@@ -47,11 +47,11 @@ async fn verify(
         },
     };
     if let Some((uuid, auth_provider)) = userinfo {
-        let umanager = state.user_manager;
-        if !umanager.is_whitelisted(&uuid) {
+        if !state.whitelist.allows(&uuid) {
             info!("{nickname} tried to log in, but is not whitelisted");
             return (StatusCode::BAD_REQUEST, "You're not whitelisted!".to_string()).into_response();
         }
+        let umanager = state.user_manager;
         if umanager.is_banned(&uuid) {
             info!("{nickname} tried to log in, but was banned");
             return (StatusCode::BAD_REQUEST, "You're banned!".to_string()).into_response();
